@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Una sonda y la fuerza gravitatoria</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#081225;color:#eaf1ff;color-scheme:dark}*{box-sizing:border-box}body{margin:0}header{padding:22px max(20px,calc((100vw - 1250px)/2));background:#0c1930;border-bottom:1px solid #273b59}h1{font-size:clamp(23px,3vw,32px);margin:0 0 5px}header p{color:#b8c9e0;margin:0;line-height:1.5}main{max-width:1260px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:16px}.panel{background:#101f38;border:1px solid #29415f;border-radius:16px;overflow:hidden}.scene{padding:13px}.canvasrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}.case{position:relative;min-width:0;overflow:hidden;border:1px solid #29435f;border-radius:12px;background:#061427}.casehead{position:absolute;top:11px;left:12px;right:12px;z-index:1;pointer-events:none}.casehead strong{display:block;font-size:15px;color:#fff}.casehead span{color:#a8c2dc;font-size:12px}canvas{display:block;width:100%;height:510px}.legend{display:flex;gap:17px;flex-wrap:wrap;color:#cbd8e9;font-size:13px;margin-top:12px}.key{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}button{background:#233a5b;color:#eaf3ff;border:1px solid #4b668c;padding:11px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}button:hover:not(:disabled){background:#31527f}button:disabled{opacity:.5;cursor:default}.primary{background:#2468d5;border-color:#3e85f8}.status{font-size:13px;color:#bed0e9;margin-top:12px;line-height:1.5;min-height:20px}.sidebar{padding:18px}h2{margin:0 0 15px;font-size:18px}label{display:block;font-size:14px;font-weight:650;margin:20px 0 8px}.between{display:flex;justify-content:space-between;gap:10px;align-items:center}output{color:#84c5ff;font-weight:700;font-size:15px}input[type=range]{width:100%;accent-color:#62b2ff}input[type=checkbox]{accent-color:#6aaaff}.checks{display:grid;gap:12px;margin:20px 0}.checks label{font-weight:450;margin:0;display:flex;align-items:center;gap:9px}.note{background:#172c4b;border-radius:10px;padding:13px;color:#d5e6ff;font-size:13px;line-height:1.55;margin-top:15px}.note strong{color:white}.small{font-size:12px;color:#9fb6d1;margin-top:15px}footer{max-width:1260px;margin:auto;padding:0 18px 25px;font-size:12px;color:#8da7c7}@media(max-width:950px){main{display:block}.sidebar{margin-top:14px}.canvasrow{grid-template-columns:1fr 1fr}canvas{height:460px}}@media(max-width:610px){.canvasrow{grid-template-columns:1fr}canvas{height:420px}}
+</style>
+</head>
+<body>
+<header><h1>🛰️ ¿Qué cambia la trayectoria de una sonda?</h1><p>Observá la diferencia entre moverse con velocidad y experimentar una fuerza gravitatoria.</p></header>
+<main>
+ <section class="panel scene">
+  <div class="canvasrow">
+   <div class="case"><div class="casehead"><strong>Caso 1 · Sin planeta</strong><span>Movimiento sin fuerza neta</span></div><canvas id="free" aria-label="Una sonda asciende verticalmente, sin fuerza neta"></canvas></div>
+   <div class="case"><div class="casehead"><strong>Caso 2 · Cerca de un planeta</strong><span>Movimiento con atracción gravitatoria</span></div><canvas id="planet" aria-label="Una sonda asciende cerca de un planeta y se desvía por gravedad"></canvas></div>
+  </div>
+  <div class="legend"><span><i class="key" style="background:#f9ca66"></i>Trayectoria recorrida</span><span><i class="key" style="background:#69deae"></i>v · velocidad</span><span><i class="key" style="background:#ff739a"></i>F · fuerza neta</span></div>
+  <div class="actions"><button class="primary" id="start">▶ Iniciar</button><button id="pause" disabled>⏸ Pausar</button><button id="step">⏭ Paso a paso</button><button id="reset">↺ Reiniciar</button><button id="clear">Borrar rastros</button></div>
+  <div class="status" id="status" aria-live="polite">Dos sondas con la misma velocidad inicial. Presioná «Iniciar» para compararlas.</div>
+ </section>
+ <aside class="panel sidebar">
+  <h2>Controles del experimento</h2>
+  <label for="mass" class="between"><span>Masa del planeta</span><output id="massValue">100 %</output></label>
+  <input id="mass" type="range" min="25" max="175" value="100" step="5" aria-label="Masa del planeta">
+  <div class="checks"><label><input type="checkbox" id="showV" checked> Mostrar vector velocidad (v)</label><label><input type="checkbox" id="showF" checked> Mostrar vector fuerza (F)</label><label><input type="checkbox" id="showTrail" checked> Mostrar trayectoria</label></div>
+  <div class="note"><strong>Para comparar:</strong> las dos sondas parten con la misma velocidad vertical. La diferencia entre los casos es la presencia del planeta.</div>
+  <div class="note" id="result" hidden></div>
+  <p class="small">Modelo bidimensional: el planeta permanece fijo y atrae a la sonda con una fuerza que disminuye al aumentar la distancia. La escala y los tiempos son ilustrativos.</p>
+ </aside>
+</main>
+<footer>Modelo interactivo para explorar la relación entre fuerza neta, velocidad y trayectoria. Funciona sin conexión a internet.</footer>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=[ $('free'), $('planet') ];
+const contexts=cv.map(el=>el.getContext('2d'));
+const initial={x:-125,y:-205,vx:0,vy:100};
+const center={x:10,y:0};
+const GM=380000;
+const rad=36;
+const fixedDt=1/180;
+let state=[{},{}],trails=[[],[]],t=0,mode='ready',last=0,accumulator=0,hit=false;
+const starSeeds=Array.from({length:62},(_,i)=>({x:((i*137.508)%100)/100,y:((i*41.337)%100)/100,r:((i*17)%3===0)?1.05:.5}));
+function reset(){state=[{...initial},{...initial}];trails=state.map(s=>[[s.x,s.y]]);t=0;mode='ready';hit=false;last=0;accumulator=0;$('start').disabled=false;$('start').textContent='▶ Iniciar';$('pause').disabled=true;$('pause').textContent='⏸ Pausar';$('result').hidden=true;$('status').textContent='Dos sondas con la misma velocidad inicial. Presioná «Iniciar» para compararlas.';render();}
+function forceAt(x,y){let dx=center.x-x,dy=center.y-y;let r2=dx*dx+dy*dy;let r=Math.sqrt(r2);let g=GM*Number($('mass').value)/100/Math.max(r2,rad*rad);return {ax:g*dx/(r||1),ay:g*dy/(r||1)};}
+function deriv(q){let f=forceAt(q[0],q[1]);return [q[2],q[3],f.ax,f.ay];}
+function integrate(dt){let s=state[1],q=[s.x,s.y,s.vx,s.vy],k1=deriv(q);let k2=deriv(q.map((v,i)=>v+k1[i]*dt/2));let k3=deriv(q.map((v,i)=>v+k2[i]*dt/2));let k4=deriv(q.map((v,i)=>v+k3[i]*dt));let a=q.map((v,i)=>v+dt*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);[s.x,s.y,s.vx,s.vy]=a;}
+function step(dt){if(hit)return;state[0].x+=state[0].vx*dt;state[0].y+=state[0].vy*dt;integrate(dt);t+=dt;state.forEach((s,i)=>{trails[i].push([s.x,s.y]);if(trails[i].length>10000)trails[i].shift();});let s=state[1];if(Math.hypot(s.x-center.x,s.y-center.y)<rad){hit=true;mode='stopped';$('pause').disabled=true;$('start').disabled=true;$('result').hidden=false;$('result').textContent='En esta configuración, la sonda alcanzó el planeta. Probá reducir su masa y reiniciar.';}}
+function vec(ctx,fromX,fromY,toX,toY,color,label){let dx=toX-fromX,dy=toY-fromY,L=Math.hypot(dx,dy);if(L<3)return;let angle=Math.atan2(dy,dx);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.7;ctx.beginPath();ctx.moveTo(fromX,fromY);ctx.lineTo(toX,toY);ctx.stroke();ctx.beginPath();ctx.moveTo(toX,toY);ctx.lineTo(toX-9*Math.cos(angle-.46),toY-9*Math.sin(angle-.46));ctx.lineTo(toX-9*Math.cos(angle+.46),toY-9*Math.sin(angle+.46));ctx.fill();ctx.font='bold 16px system-ui';ctx.fillText(label,fromX+dx*.62+7*Math.cos(angle-Math.PI/2),fromY+dy*.62+7*Math.sin(angle-Math.PI/2));}
+function probe(ctx,x,y,vx,vy,scale){ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(vx,vy));let s=scale*1.03;ctx.scale(s,s);
+ // Sonda tipo Voyager: antena parabólica, estructura central y brazos de instrumentos.
+ ctx.lineCap='round';ctx.strokeStyle='#ccdbe8';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(0,12);ctx.moveTo(-2,7);ctx.lineTo(-17,16);ctx.moveTo(2,6);ctx.lineTo(15,10);ctx.moveTo(2,3);ctx.lineTo(20,0);ctx.stroke();
+ ctx.fillStyle='#eac16e';ctx.fillRect(-5,4,10,9);ctx.strokeStyle='#ae8a43';ctx.strokeRect(-5,4,10,9);
+ ctx.fillStyle='#93bfe0';ctx.beginPath();ctx.ellipse(0,-6,11,5.5,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#eaf6ff';ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,-13);ctx.stroke();ctx.beginPath();ctx.arc(0,-13,1.8,0,Math.PI*2);ctx.fillStyle='#fff3c6';ctx.fill();
+ ctx.fillStyle='#6aa7ed';ctx.fillRect(-19,14,5,4);ctx.fillRect(14,8,5,4);ctx.restore();}
+function planet(ctx,x,y,s){let r=rad*s;let halo=ctx.createRadialGradient(x,y,r*.75,x,y,r*1.9);halo.addColorStop(0,'rgba(238,173,102,.28)');halo.addColorStop(1,'rgba(238,173,102,0)');ctx.beginPath();ctx.arc(x,y,r*1.9,0,Math.PI*2);ctx.fillStyle=halo;ctx.fill();let sphere=ctx.createRadialGradient(x-r*.4,y-r*.5,r*.04,x+r*.2,y+r*.2,r*1.3);sphere.addColorStop(0,'#f9dbb6');sphere.addColorStop(.45,'#cb9777');sphere.addColorStop(.8,'#99637a');sphere.addColorStop(1,'#47335c');ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=sphere;ctx.fill();ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();ctx.fillStyle='rgba(255,222,185,.5)';for(const [off,h] of [[-.65,.16],[-.26,.13],[.12,.11],[.47,.2]])ctx.fillRect(x-r,y+r*off,r*2,r*h);ctx.fillStyle='rgba(102,55,81,.3)';ctx.fillRect(x-r,y-r*.11,r*2,r*.12);ctx.restore();ctx.strokeStyle='rgba(255,227,192,.65)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();}
+function draw(i){const can=cv[i],ctx=contexts[i],rect=can.getBoundingClientRect();const ratio=Math.min(devicePixelRatio||1,2);can.width=Math.max(1,Math.round(rect.width*ratio));can.height=Math.max(1,Math.round(rect.height*ratio));ctx.setTransform(ratio,0,0,ratio,0,0);let w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);let bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#061225');bg.addColorStop(1,'#0a1d35');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ starSeeds.forEach((st,j)=>{ctx.fillStyle=j%4===0?'#c5dcf799':'#c5dcf755';ctx.beginPath();ctx.arc(6+st.x*(w-12),8+st.y*(h-16),st.r,0,Math.PI*2);ctx.fill();});
+ // Misma escala física y mismo punto de partida en ambas vistas.
+ const scl=Math.min((w-28)/390,(h-85)/460,1.15);const cx=w/2,cy=h*.55;const sx=x=>cx+x*scl,sy=y=>cy-y*scl;
+ if(i===1)planet(ctx,sx(center.x),sy(center.y),scl);
+ if($('showTrail').checked&&trails[i].length>1){ctx.beginPath();ctx.lineWidth=2.6;ctx.strokeStyle='#f9ca66';for(let j=0;j<trails[i].length;j++){let [px,py]=trails[i][j];if(j===0)ctx.moveTo(sx(px),sy(py));else ctx.lineTo(sx(px),sy(py));}ctx.stroke();}
+ let p=state[i],px=sx(p.x),py=sy(p.y),v=Math.hypot(p.vx,p.vy);probe(ctx,px,py,p.vx,p.vy,Math.max(.8,scl));
+ if(mode!=='ready'){
+ if($('showV').checked&&v>1e-6){let L=Math.min(80,Math.max(26,v*.47));vec(ctx,px,py,px+(p.vx/v)*L,py-(p.vy/v)*L,'#69deae','v');}
+ if(i===1&&$('showF').checked){let f=forceAt(p.x,p.y),m=Math.hypot(f.ax,f.ay);if(m>1e-9){let L=Math.min(85,Math.max(19,m*1.6));vec(ctx,px,py,px+f.ax/m*L,py-f.ay/m*L,'#ff739a','F');}}
+ }
+ if(i===0&&mode!=='ready'){ctx.font='12px system-ui';ctx.fillStyle='#a7c7e3';ctx.fillText('F neta = 0',12,h-17);}
+ if(i===1){ctx.fillStyle='#d9b5a1';ctx.font='12px system-ui';ctx.fillText('Planeta',sx(center.x)+rad*scl*.7,sy(center.y)+rad*scl+14);}
+}
+function render(){draw(0);draw(1);if(mode!=='ready'){$('status').textContent='Tiempo: '+t.toFixed(1)+' s   ·   Rapidez en caso 1: '+Math.hypot(state[0].vx,state[0].vy).toFixed(1)+'   ·   Rapidez en caso 2: '+Math.hypot(state[1].vx,state[1].vy).toFixed(1)+' (unidades relativas)';}}
+function tick(time){if(!last)last=time;const elapsed=Math.min((time-last)/1000,.05);last=time;if(mode==='running'){accumulator+=elapsed*.7;let n=0;while(accumulator>=fixedDt&&n++<15){step(fixedDt);accumulator-=fixedDt;}}render();requestAnimationFrame(tick);}
+$('start').onclick=()=>{if(mode==='ready'||mode==='paused'){mode='running';$('start').disabled=true;$('pause').disabled=false;$('result').hidden=true;}};
+$('pause').onclick=()=>{if(mode==='running'){mode='paused';$('pause').textContent='▶ Reanudar';}else if(mode==='paused'){mode='running';$('pause').textContent='⏸ Pausar';}};
+$('step').onclick=()=>{if(mode==='ready'){mode='paused';$('start').disabled=false;}else if(mode==='running')mode='paused';$('pause').disabled=false;$('pause').textContent='▶ Reanudar';for(let j=0;j<9;j++)step(fixedDt);render();};
+$('reset').onclick=reset;$('clear').onclick=()=>{trails=state.map(s=>[[s.x,s.y]]);render();};
+$('mass').addEventListener('input',()=>{$('massValue').textContent=$('mass').value+' %';if(t>0)reset();});
+['showV','showF','showTrail'].forEach(id=>$(id).addEventListener('change',render));
+window.addEventListener('resize',render);reset();requestAnimationFrame(tick);
+})();
+</script>
+</body></html>
